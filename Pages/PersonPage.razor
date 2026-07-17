@@ -1,0 +1,104 @@
+@page "/person"
+@using BlazorAppServerSide.Data
+@using BlazorAppServerSide.Models
+@using Microsoft.EntityFrameworkCore
+@inject AppDBContext _context
+
+<h3>Person Management</h3>
+
+<input placeholder="First Name" @bind="newPerson.FirstName" />
+<input placeholder="Last Name" @bind="newPerson.LastName" />
+
+<select @bind="newPerson.LocationId">
+    <option value="0">--Chose Location</option>
+    @foreach (var locate in locations)
+    {
+        <option value="@locate.Id">@locate.Name - @locate.City?.Name</option>
+    }
+</select>
+
+<button @onclick="SavePerson">Save</button>
+
+<table class="table">
+    <tr>
+        <th>ID</th>
+        <th>First Name</th>
+        <th>Last Name</th>
+        <th>Location</th>
+        <th>City</th>
+        <th></th>
+    </tr>
+    @foreach (var p in people)
+    {
+        <tr>
+            <td>@p.Id</td>
+            <td>@p.FirstName</td>
+            <td>@p.LastName</td>
+            <td>@p.Location?.Name</td>
+            <td>@p.Location?.City?.Name</td>
+            <td>
+                <button @onclick="() => EditPerson(p)">Edit</button>
+                <button @onclick="() => DeletePerson(p.Id)">Delete</button>
+            </td>
+        </tr>
+    }
+</table>
+
+@code {
+    private Person newPerson = new();
+    private List<Location> locations = new();
+    private List<Person> people = new();
+
+    protected override void OnInitialized()
+    {
+        LoadData();
+    }
+
+    private void LoadData()
+    {
+        people = _context.People
+                         .Include(p => p.Location)
+                         .ThenInclude(l => l.City)
+                         .ToList();
+
+        locations = _context.Locations
+                            .Include(l => l.City)
+                            .ToList();
+    }
+
+    private void SavePerson()
+    {
+        if (newPerson.Id == 0)
+            _context.People.Add(newPerson);
+        else
+        {
+            _context.ChangeTracker.Clear();
+            _context.People.Update(newPerson);
+        }
+        _context.SaveChanges();
+        newPerson = new Person();
+        LoadData();
+    }
+
+    private void EditPerson(Person p)
+    {
+        newPerson = new Person
+        {
+            Id = p.Id,
+            FirstName = p.FirstName,
+            LastName = p.LastName,
+            LocationId = p.LocationId
+        };
+    }
+
+    private void DeletePerson(int id)
+    {
+        var p = _context.People.Find(id);
+        if (p != null)
+        {
+            _context.People.Remove(p);
+            _context.SaveChanges();
+            LoadData();   
+        }
+    }
+}
